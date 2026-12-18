@@ -149,10 +149,12 @@ function connectSales(){
       if(data.chunk){
         if(!output)mode.textContent='Solar Mini · First token '+Math.round(performance.now()-turnStart)+' ms';
         output+=data.chunk;buffer+=data.chunk;
-        p.textContent=output;log.scrollTop=log.scrollHeight;
+        if(!offered)p.textContent=output;log.scrollTop=log.scrollHeight;
       }
       if((status||offered)&&!data.end)return;
       if(offered){
+        output=output.replaceAll('VISIT_DETAILS',service.name+' on '+offered.label+' New York time');
+        buffer=output;p.textContent=output;
         const [day,hour]=offered.label.split(' · ');
         const normalize=x=>x.toLowerCase().replace(/[.,]/g,'').replace(/\s+/g,'');
         if(!normalize(output).includes(normalize(day.slice(5)))||!normalize(output).includes(normalize(hour))||
@@ -174,7 +176,9 @@ function connectSales(){
       busy=false;resume();
     };
     const system='You are Ava, the AI scheduling assistant for a fictional dental practice. Speak naturally in English, under 30 words. Address the latest concern directly. No markdown, medical advice, promises, discounts or invented policies. Never request private information or insurance details. Never imply availability without a supplied slot. Do not claim a booking. Current service: '+service.name+', sample price '+service.price+'. Task: '+task;
-    const messages=status||offered
+    const messages=offered
+      ? [{role:'user',content:'Write one friendly question asking a patient if they would like to book VISIT_DETAILS. Include the exact literal placeholder VISIT_DETAILS once. No other details. Output only the question.'}]
+      : status
       ? [{role:'user',content:'Write one short spoken English line for a dental receptionist. '+task+(offered?' Service: '+service.name+'. Copy the exact date and time including minutes. End with a booking question.':'')}]
       : [{role:'system',content:system}, {role:'user',content:'Recent conversation: '+JSON.stringify(history.slice(-4))+'\nRespond to the latest customer only. '+task+' Reply in plain English as Ava, under 28 words.'}];
     engine.postMessage({id,messages});
