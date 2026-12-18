@@ -44,6 +44,12 @@
     if(route==='/readiness') return json({configured:false,mode:'Browser sales demo',live_call_verified:false,webhook:'Unavailable in browser-only demo',checks:[
       {name:'LLM dialogue',ready:false},{name:'Speech recognition',ready:false},{name:'Telephone provider',ready:false},{name:'Public voice server',ready:false}
     ]});
+    if(route==='/sales-result'&&method==='POST'){
+      const call=await body(options);
+      db.calls=[call,...db.calls.filter(c=>c.id!==call.id)].slice(0,100);
+      write(db);
+      return json(call);
+    }
     let match=route.match(/^\/clinics\/([^/]+)\/dashboard$/);
     if(match){const c=db.clinics.find(x=>x.id===match[1]);if(!c)return error('Clinic not found.',404);const calls=db.calls.filter(x=>x.clinic_id===c.id),appointments=db.appointments.filter(x=>x.clinic_id===c.id),callbacks=db.callbacks.filter(x=>x.clinic_id===c.id);return json({clinic:c,appointments,calls,callbacks,stats:{calls:calls.length,seconds:calls.reduce((n,x)=>n+(x.duration_seconds||0),0)}});}
     match=route.match(/^\/clinics\/([^/]+)\/slots$/);
@@ -67,7 +73,6 @@
   window.fetch = async (input,options={}) => {
     const path=typeof input==='string'?input:input.url;
     if(!new URL(path,location.origin).pathname.startsWith('/api/'))return nativeFetch(input,options);
-    try {const response=await nativeFetch(input,options);if(response.ok||response.headers.get('content-type')?.includes('application/json'))return response;} catch {}
     return mock(path,options);
   };
 })();
