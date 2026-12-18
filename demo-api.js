@@ -72,7 +72,7 @@
 
   window.fetch = async (input,options={}) => {
     const path=typeof input==='string'?input:input.url;
-    if(!new URL(path,location.origin).pathname.startsWith('/api/'))return nativeFetch(input,options);
+    if(new URL(path,location.origin).origin!==location.origin||!new URL(path,location.origin).pathname.startsWith('/api/'))return nativeFetch(input,options);
     return mock(path,options);
   };
 })();
