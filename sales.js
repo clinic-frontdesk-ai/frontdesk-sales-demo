@@ -151,7 +151,15 @@ function connectSales(){
         output+=data.chunk;buffer+=data.chunk;
         p.textContent=output;log.scrollTop=log.scrollHeight;
       }
-      if(status&&!data.end)return;
+      if((status||offered)&&!data.end)return;
+      if(offered){
+        const [day,hour]=offered.label.split(' · ');
+        const normalize=x=>x.toLowerCase().replace(/[.,]/g,'').replace(/\s+/g,'');
+        if(!normalize(output).includes(normalize(day.slice(5)))||!normalize(output).includes(normalize(hour))||
+           !output.includes('?')||!normalize(output).includes(normalize(service.name.split(' ').pop()))||
+           /unavailable|not available|cannot|can.t|don.t|no slot|confirmed|booked/i.test(output))
+          return fail('Time not clearly offered · Please repeat request');
+      }
       if(status==='Booked'&&(!/booked|confirmed|scheduled/i.test(output)||/not |n’t|n't|provide|phone number/i.test(output)))return fail('CRM saved · Inconsistent AI message blocked');
       if(data.end||/[.!?]\s*$/.test(buffer)){
         if(buffer.trim())speak(buffer.trim());
@@ -166,7 +174,10 @@ function connectSales(){
       busy=false;resume();
     };
     const system='You are Ava, the AI scheduling assistant for a fictional dental practice. Speak naturally in English, under 30 words. Address the latest concern directly. No markdown, medical advice, promises, discounts or invented policies. Never request private information or insurance details. Never imply availability without a supplied slot. Do not claim a booking. Current service: '+service.name+', sample price '+service.price+'. Task: '+task;
-    engine.postMessage({id,messages:[{role:'system',content:status?'Write a single succinct English notification to Taylor based solely on the completed CRM event. Never ask questions.':system},...(status?[{role:'user',content:task}]:history.length?history.slice(-5):[{role:'user',content:'Begin this demo call.'}])]});
+    const messages=status||offered
+      ? [{role:'user',content:'Write one short spoken English line for a dental receptionist. '+task+(offered?' Service: '+service.name+'. Copy the exact date and time including minutes. End with a booking question.':'')}]
+      : [{role:'system',content:system}, {role:'user',content:'Recent conversation: '+JSON.stringify(history.slice(-4))+'\nRespond to the latest customer only. '+task+' Reply in plain English as Ava, under 28 words.'}];
+    engine.postMessage({id,messages});
   }
   async function send(raw){
     if(!call||!raw.trim())return;
@@ -205,9 +216,14 @@ function connectSales(){
             (intent.timeOfDay!=='morning'||h<12)&&(intent.timeOfDay!=='afternoon'||h>=12)&&(!offer||offer.start!==s.start);
         });
         const candidate=slot;slot=null;
-        return generate(candidate?'Proposed test slot: '+candidate.label+' New York time. State service, date and time and ask for booking confirmation.':'No matching time. Ask for a different day.',null,candidate);
+        return generate(candidate?'Proposed test slot for '+service.name+': '+candidate.label+' New York time. State service, date and time and ask for booking confirmation.':'No matching time. Ask for a different day.',null,candidate);
       }
-      generate('Discuss their concern and ask one helpful question. Only staff can check coverage. Never collect insurance details. No slot selected.');
+      const topic=/price|cost|expensive|afford|budget|how much/.test(text)
+        ? 'Discuss cost only. Quote the sample price '+service.price.split(' demo')[0]+' and offer a staff callback about fees.'
+        : /insurance|coverage|covered/.test(text)
+        ? 'Only staff can check coverage. Offer a staff callback without requesting insurance details.'
+        : 'Address this specific concern and ask one helpful question.';
+      generate(topic);
     }catch(e){mode.textContent='CRM error · No action confirmed';busy=false;resume();}
   }
   $('#answer').onclick=()=>{
