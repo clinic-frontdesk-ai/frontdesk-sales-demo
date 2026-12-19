@@ -59,7 +59,7 @@
     match=route.match(/^\/clinics\/([^/]+)\/appointments\/([^/]+)\/cancel$/);
     if(match&&method==='POST'){const item=db.appointments.find(x=>x.clinic_id===match[1]&&x.id===match[2]);if(!item)return error('Appointment not found.',404);item.status='cancelled';write(db);return json({ok:true});}
     match=route.match(/^\/clinics\/([^/]+)\/callbacks$/);
-    if(match&&method==='POST'){const data=await body(options),saved={id:uid('callback'),clinic_id:match[1],...data,status:'open',created_at:now(),call_id:null};db.callbacks.push(saved);write(db);return json(saved,201);}
+    if(match&&method==='POST'){const data=await body(options),saved={id:uid('callback'),clinic_id:match[1],...data,status:'open',created_at:now(),call_id:data.call_id??null};db.callbacks.push(saved);write(db);return json(saved,201);}
     match=route.match(/^\/clinics\/([^/]+)\/callbacks\/([^/]+)\/resolve$/);
     if(match&&method==='POST'){const item=db.callbacks.find(x=>x.clinic_id===match[1]&&x.id===match[2]);if(!item)return error('Callback not found.',404);item.status='resolved';write(db);return json({ok:true});}
     match=route.match(/^\/clinics\/([^/]+)\/members$/);

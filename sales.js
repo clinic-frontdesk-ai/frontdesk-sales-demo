@@ -11,7 +11,7 @@ const engine={
         headers:{'Content-Type':'application/json'},signal:controller.signal,
         body:JSON.stringify({model:'upstage/solar-mini-4-5-free',messages,stream:true,max_tokens:64,temperature:0.3})
       });
-      if(!response.ok)throw Error(response.status===429?'Cloud limit reached':'Cloud unavailable');
+      if(!response.ok)throw Error(response.status===429?'Free cloud quota exhausted. Try again later.':'Cloud unavailable');
       let buffer='';
       const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
       while(true){
@@ -69,6 +69,7 @@ function connectSales(){
   const synth=window.speechSynthesis, Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
   let call, slot, service, mic, generation=0, pending=0, busy=false, listening=false, turnStart, first, timer;
   const history=[], tags=new Set();
+  synth?.getVoices();
   function line(who,text){
     const p=document.createElement('p');
     p.textContent=text;p.className=who;log.append(p);log.scrollTop=log.scrollHeight;
@@ -140,6 +141,7 @@ function connectSales(){
     const fail=reason=>{
       clearTimeout(timer);receive=null;engine.postMessage({cancel:true});
       p.remove();slot=null;busy=false;mode.textContent=reason+' · No fallback';
+      if(call)finish('Cloud error');
       resume();
     };
     timer=setTimeout(()=>fail('Cloud timeout'),15000);
@@ -163,7 +165,8 @@ function connectSales(){
           return fail('Time not clearly offered · Please repeat request');
       }
       if(status==='Booked'&&(!/booked|confirmed|scheduled/i.test(output)||/not |n’t|n't|provide|phone number/i.test(output)))return fail('CRM saved · Inconsistent AI message blocked');
-      if(data.end||/[.!?]\s*$/.test(buffer)){
+      const phrase=!status&&!offered&&buffer.length>=14&&/[,;:—]\s*$/.test(buffer);
+      if(data.end||phrase||/[!?]\s*$|[a-z)]\.\s*$/i.test(buffer)){
         if(buffer.trim())speak(buffer.trim());
         buffer='';
       }
@@ -175,12 +178,12 @@ function connectSales(){
       if(!status)save('active');
       busy=false;resume();
     };
-    const system='You are Ava, the AI scheduling assistant for a fictional dental practice. Speak naturally in English, under 30 words. Address the latest concern directly. No markdown, medical advice, promises, discounts or invented policies. Never request private information or insurance details. Never imply availability without a supplied slot. Do not claim a booking. Current service: '+service.name+', sample price '+service.price+'. Task: '+task;
+    const system='Ava, dental AI. Start with a short relevant sentence. English, 22 words max. No medical advice, personal data requests, invented facts, booking or availability claims. '+service.name+' estimate '+service.price.split(' demo')[0]+'. '+task;
     const messages=offered
       ? [{role:'user',content:'Write one friendly question asking a patient if they would like to book VISIT_DETAILS. Include the exact literal placeholder VISIT_DETAILS once. No other details. Output only the question.'}]
       : status
       ? [{role:'user',content:'Write one short spoken English line for a dental receptionist. '+task+(offered?' Service: '+service.name+'. Copy the exact date and time including minutes. End with a booking question.':'')}]
-      : [{role:'system',content:system}, {role:'user',content:'Recent conversation: '+JSON.stringify(history.slice(-4))+'\nRespond to the latest customer only. '+task+' Reply in plain English as Ava, under 28 words.'}];
+      : [{role:'system',content:system}, {role:'user',content:'Recent conversation: '+JSON.stringify(history.slice(-3))+'\nReply only to the last turn.'}];
     engine.postMessage({id,messages});
   }
   async function send(raw){
