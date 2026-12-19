@@ -195,7 +195,7 @@ function connectSales(){
     const offer=slot;slot=null;
     const person={name:'Taylor Demo',phone:'+12025550142',call_id:call.id};
     try{
-      if(/\b(stop|dont call|do not call|never call|remove me|opt out|unsubscribe|no more calls)\b/.test(text))return finish('Opted out');
+      if(/\b(stop|dont call|do not call|never call|remove me|opt out|unsubscribe|no more calls)\b/.test(text.replace(/\b(bus|train|tram|subway) stop\b/g,'')))return finish('Opted out');
       if(/not interested|no more|leave me alone/.test(text)||/^(no|nope|no thanks|not interested|goodbye|end call|hang up)$/.test(text))return finish('Declined');
       if(/\b(call me back|request a callback|talk to a human|staff callback)\b/.test(text)){
         const saved=await post(path+'/callbacks',{...person,reason:'Sales demo · '+service.name+' · '+[...tags].join(', ')});
