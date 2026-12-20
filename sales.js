@@ -53,7 +53,7 @@ function salesPage(){
     </div></section>
     <section class="panel"><div class="panel-head"><h2>Conversation mode</h2></div><div class="panel-body">
       <p class="small muted">Recent dialogue goes to Kilo and Upstage. Browser voice recognition may use an external service. Use fictional details only.</p>
-      <strong>Solar Mini · Cloud only</strong>
+      <strong>Solar Mini · Kokoro voice</strong><p data-neural>First voice download ≈ 115 MB</p><button class="btn" data-page="studio">Customize voice &amp; business</button>
       <p id="mode" role="status">Ready for a demo</p>
       <h3>Try a reply</h3><div class="sales-buttons">${["That's expensive","Do you take insurance?","I need to think","Cleaning next Monday morning","Yes, book it","Call me back","Stop calling"].map(x=>`<button class="btn ghost" data-say="${esc(x)}">${esc(x)}</button>`).join('')}</div>
       <p id="result" aria-live="polite"></p>
@@ -66,10 +66,10 @@ function connectSales(){
   if(!root)return;
   const mode=$('#mode');
   const clinic=state.data.clinic, path='/clinics/'+clinic.id, log=$('#talk'), phase=$('#phase'), input=$('#utterance');
-  const synth=window.speechSynthesis, Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
   let call, slot, service, mic, generation=0, pending=0, busy=false, listening=false, turnStart, first, timer;
   const history=[], tags=new Set();
-  synth?.getVoices();
+
   function line(who,text){
     const p=document.createElement('p');
     p.textContent=text;p.className=who;log.append(p);log.scrollTop=log.scrollHeight;
@@ -103,21 +103,16 @@ function connectSales(){
   function cut(){
     generation++;clearTimeout(timer);
     if(receive){engine?.postMessage({cancel:true});receive=null;}
-    pause();pending=0;busy=false;synth?.cancel();
+    pause();pending=0;busy=false;Neural.stop();
   }
   function speak(words){
-    if(!synth||!root.isConnected||!words.trim())return;
-    const token=generation, u=new SpeechSynthesisUtterance(words);
-    u.lang='en-US';u.rate=1.04;pending++;
-    u.onstart=()=>{
+    if(!root.isConnected||!words.trim())return;
+    const token=generation;pending++;
+    Neural.speak(words,Studio.voice(),()=>{
       if(token!==generation)return;
       phase.textContent='Ava speaking';
-      if(!first&&turnStart){
-        first=true;$('#latency').textContent=Math.round(performance.now()-turnStart)+' ms from submitted reply to speech start';
-      }
-    };
-    u.onend=u.onerror=()=>{if(token===generation){pending--;if(!pending&&!call)phase.textContent='Ended';resume();}};
-    synth.speak(u);
+      if(!first&&turnStart){first=true;$('#latency').textContent=Math.round(performance.now()-turnStart)+' ms to first audio';}
+    }).then(ok=>{if(token===generation){pending--;if(!ok)toggle(false);if(!pending&&!call)phase.textContent='Ended';resume()}});
   }
   const post=(url,data)=>api(url,{method:'POST',body:JSON.stringify(data)});
   function save(status){
@@ -234,7 +229,7 @@ function connectSales(){
     }catch(e){mode.textContent='CRM error · No action confirmed';busy=false;resume();}
   }
   $('#answer').onclick=()=>{
-    cut();turnStart=null;tags.clear();history.length=0;log.replaceChildren();slot=null;
+    Neural.unlock();cut();turnStart=null;tags.clear();history.length=0;log.replaceChildren();slot=null;
     service=clinic.services.find(s=>s.id==='consultation')||clinic.services[0];
     call={id:crypto.randomUUID(),clinic_id:clinic.id,caller:'Taylor Demo · outbound',started_at:new Date().toISOString()};
     $('#answer').disabled=true;input.disabled=$('#submitLine').disabled=false;

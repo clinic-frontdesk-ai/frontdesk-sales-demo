@@ -27,7 +27,7 @@ const paths = {
 };
 const icon = (name, cls='') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name] || paths.info}"/></svg>`;
 const brand = () => `<div class="brand"><span class="brand-mark">${icon('wave')}</span>frontdesk<span class="brand-dot">.</span></div>`;
-let state = {user:null,clinics:[],clinicId:null,data:null,readiness:null,page:location.hash==='#sales'?'sales':'overview',selectedDay:null};
+let state = {user:null,clinics:[],clinicId:null,data:null,readiness:null,page:location.hash==='#studio'?'studio':location.hash==='#sales'?'sales':'overview',selectedDay:null};
 let booking = null;
 let toastTimer;
 let requestVersion = 0;
@@ -88,12 +88,13 @@ async function loadClinic() {
 function render() {
   const c=state.data.clinic;
   const callbacks=state.data.callbacks.filter(x=>x.status==='open').length;
-  const titles={sales:'Sales call',overview:'Overview',schedule:'Schedule',calls:'Calls & inbox',settings:'Clinic settings',launch:'Launch checklist'};
+  const titles={studio:'Agent Studio',sales:'Sales call',overview:'Overview',schedule:'Schedule',calls:'Calls & inbox',settings:'Clinic settings',launch:'Launch checklist'};
   const demoNote=state.readiness?.mode==='Browser sales demo'?'Browser-only sales demo · CRM saved on this device · No live phone connection':'Separate clinic access · No audio recordings stored · Demonstration workspace';
-  $('#app').innerHTML=`<div class="shell"><aside class="sidebar">${brand()}<div class="workspace"><div class="eyebrow">YOUR WORKSPACE</div><label><span class="hide">Choose clinic</span><select id="clinic-select" aria-label="Choose clinic">${state.clinics.map(cl=>`<option value="${esc(cl.id)}" ${cl.id===c.id?'selected':''}>${esc(cl.name)}</option>`).join('')}</select></label></div><nav class="nav" aria-label="Main navigation">${[['overview','grid','Overview'],['sales','phone','Sales call'],['schedule','calendar','Schedule'],['calls','inbox','Calls & inbox'],['settings','settings','Settings']].map(([id,ic,label])=>`<button class="nav-button ${state.page===id?'active':''}" data-page="${id}" ${state.page===id?'aria-current="page"':''}>${icon(ic)}${label}${id==='calls'&&callbacks?`<span class="count">${callbacks}</span>`:''}</button>`).join('')}</nav><div class="sidebar-bottom"><div class="pilot-note">${icon('leaf')}<h3>Your next chapter.</h3><p>Set up your phone line and bring your first demo to life.</p><button data-page="launch">View launch checklist ${icon('arrow')}</button></div><div class="user"><div class="avatar">${state.user.role==='owner'?'OW':'CL'}</div><div class="user-info"><strong>${state.user.role==='owner'?'Platform owner':'Clinic team'}</strong><span>${esc(state.user.email)}</span></div><button class="icon-button" aria-label="Sign out" data-action="logout">${icon('logout')}</button></div></div></aside><main class="main"><header class="topbar"><div class="breadcrumb">Workspace ${icon('chevron')} <b>${titles[state.page]}</b></div><div class="top-right"><span class="top-date">${dateFormat(new Date(),{weekday:'short',month:'short',day:'numeric'})}</span>${badge('Test schedule','dot')}</div></header><div class="content">${pageContent()}<div class="bottom-note">${icon('shield')}${esc(demoNote)}</div></div></main></div>`;
+  $('#app').innerHTML=`<div class="shell"><aside class="sidebar">${brand()}<div class="workspace"><div class="eyebrow">YOUR WORKSPACE</div><label><span class="hide">Choose clinic</span><select id="clinic-select" aria-label="Choose clinic">${state.clinics.map(cl=>`<option value="${esc(cl.id)}" ${cl.id===c.id?'selected':''}>${esc(cl.name)}</option>`).join('')}</select></label></div><nav class="nav" aria-label="Main navigation">${[['overview','grid','Overview'],['studio','sparkle','Agent Studio'],['sales','phone','Sales call'],['schedule','calendar','Schedule'],['calls','inbox','Calls & inbox'],['settings','settings','Settings']].map(([id,ic,label])=>`<button class="nav-button ${state.page===id?'active':''}" data-page="${id}" ${state.page===id?'aria-current="page"':''}>${icon(ic)}${label}${id==='calls'&&callbacks?`<span class="count">${callbacks}</span>`:''}</button>`).join('')}</nav><div class="sidebar-bottom"><div class="pilot-note">${icon('leaf')}<h3>Your next chapter.</h3><p>Set up your phone line and bring your first demo to life.</p><button data-page="launch">View launch checklist ${icon('arrow')}</button></div><div class="user"><div class="avatar">${state.user.role==='owner'?'OW':'CL'}</div><div class="user-info"><strong>${state.user.role==='owner'?'Platform owner':'Clinic team'}</strong><span>${esc(state.user.email)}</span></div><button class="icon-button" aria-label="Sign out" data-action="logout">${icon('logout')}</button></div></div></aside><main class="main"><header class="topbar"><div class="breadcrumb">Workspace ${icon('chevron')} <b>${titles[state.page]}</b></div><div class="top-right"><span class="top-date">${dateFormat(new Date(),{weekday:'short',month:'short',day:'numeric'})}</span>${badge('Test schedule','dot')}</div></header><div class="content">${pageContent()}<div class="bottom-note">${icon('shield')}${esc(demoNote)}</div></div></main></div>`;
 }
 
 function pageContent() {
+  if(state.page==='studio')return Studio.page();
   if(state.page==='sales')return salesPage();
   if(state.page==='schedule')return schedulePage();
   if(state.page==='calls')return callsPage();
@@ -158,7 +159,7 @@ function steps(active) {return `<div class="steps" aria-label="Step ${active} of
 function stopVoiceCall() {
   if(voiceRecognition){try{voiceRecognition.abort();}catch{}voiceRecognition=null;}
   voiceSpeechVersion++;
-  if('speechSynthesis' in window)window.speechSynthesis.cancel();
+  Neural.stop();
   clearInterval(voiceCallTimer);voiceCallTimer=null;voiceCallStartedAt=null;
 }
 function voiceCallTime() {
@@ -173,19 +174,11 @@ function startVoiceCallTimer() {
   clearInterval(voiceCallTimer);updateVoiceCallTime();voiceCallTimer=setInterval(updateVoiceCallTime,1000);
 }
 function voiceCallFrame(content,status='Connected') {
-  return `<div class="voice-call" aria-label="Browser demo call"><div class="voice-call-head"><div class="voice-call-identity"><span class="voice-call-avatar">${icon('wave')}</span><span><strong>${esc(state.data.clinic.name)}</strong><small>AI receptionist · English (US)</small></span></div><div class="voice-call-meta"><span class="voice-call-live"><i></i>${esc(status)}</span><time id="voice-call-time" aria-label="Call duration">${voiceCallTime()}</time></div></div><div class="voice-call-stage">${content}</div><div class="voice-call-disclosure">${icon('shield')} Browser voice simulation · fictional test data only</div></div>`;
+  return `<div class="voice-call" aria-label="Browser demo call"><div class="voice-call-head"><div class="voice-call-identity"><span class="voice-call-avatar">${icon('wave')}</span><span><strong>${esc(state.data.clinic.name)}</strong><small>AI receptionist · English (US)</small></span></div><div class="voice-call-meta"><span class="voice-call-live"><i></i>${esc(status)}</span><time id="voice-call-time" aria-label="Call duration">${voiceCallTime()}</time></div></div><div class="voice-call-stage">${content}</div><div class="voice-call-disclosure">${icon('shield')} <span data-neural>Neural voice · English</span></div></div>`;
 }
 function speakDemo(text,onEnd) {
-  if(!('speechSynthesis' in window)){if(onEnd)onEnd();return false;}
-  const version=++voiceSpeechVersion;
-  window.speechSynthesis.cancel();
-  const utterance=new SpeechSynthesisUtterance(text);
-  utterance.lang='en-US';utterance.rate=.98;utterance.pitch=1;
-  let finished=false;
-  const finish=()=>{if(finished||version!==voiceSpeechVersion)return;finished=true;if(onEnd)onEnd();};
-  utterance.onend=finish;utterance.onerror=finish;
-  setTimeout(finish,Math.min(8000,2000+text.length*45));
-  window.speechSynthesis.speak(utterance);
+  Neural.stop();const version=++voiceSpeechVersion;
+  Neural.speak(text,Studio.voice()).then(ok=>{if(version!==voiceSpeechVersion)return;if(ok)onEnd?.();else voiceStatus('Neural voice unavailable. Check connection.','error')});
   return true;
 }
 function voiceDemoForm(value='') {
@@ -209,7 +202,7 @@ function startVoiceListening(buttonElement) {
   const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!Recognition){voiceStatus('Voice recognition is unavailable in this browser. Type the request below instead.','error');return;}
   voiceSpeechVersion++;
-  if('speechSynthesis' in window)window.speechSynthesis.cancel();
+  Neural.stop();
   if(voiceRecognition){try{voiceRecognition.abort();}catch{}}
   const recognition=new Recognition();voiceRecognition=recognition;
   recognition.lang='en-US';recognition.interimResults=false;recognition.maxAlternatives=1;
@@ -304,7 +297,7 @@ function addCallback() {showModal('Save a callback request',`<p>Use fictional de
 document.addEventListener('click',async event=>{
   const el=event.target.closest('button');if(!el)return;
   try {
-    if(el.dataset.page){state.page=el.dataset.page;render();return;}
+    if(el.dataset.page){history.replaceState(null,"","#"+el.dataset.page);state.page=el.dataset.page;render();return;}
     if(el.dataset.day){state.selectedDay=el.dataset.day;render();return;}
     if(el.dataset.service){await bookingSlots(el.dataset.service);return;}
     if(el.dataset.slot!==undefined){stopVoiceCall();bookingDetails(Number(el.dataset.slot));return;}
