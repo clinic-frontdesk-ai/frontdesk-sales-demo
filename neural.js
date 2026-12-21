@@ -14,7 +14,7 @@ const Neural=(()=>{
  }
  function boot(){
    if(w)return;
-   w=new Worker('./voice-worker.js?v=1',{type:'module'});
+   w=new Worker('./voice-worker.js?v=2',{type:'module'});
    w.postMessage({cancel:true,epoch});
    w.onerror=()=>{stop();w.terminate();w=null;loaded=false;status('Voice worker unavailable. Check browser support.')};
    w.onmessage=({data:d})=>{
