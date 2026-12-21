@@ -50,9 +50,12 @@ async function slot(api,clinic){
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const date=new Date(today+'T12:00:00Z');
  date.setUTCDate(date.getUTCDate()+((2-date.getUTCDay()+7)%7||7));
+ for(let week=0;week<4;week++,date.setUTCDate(date.getUTCDate()+7)){
  const day=date.toISOString().slice(0,10);
  const slots=await api('/clinics/'+clinic+'/slots?service_id=consultation&day='+day);
- return slots.find(s=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(s.start))===day&&new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hour12:false}).format(new Date(s.start))==='13');
+ const free=slots.find(s=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(s.start))===day&&new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hour12:false}).format(new Date(s.start))==='13');
+ if(free)return free;
+ }
 }
 async function respond(c,input,api){
  if(c.closed)throw Error('Call ended');

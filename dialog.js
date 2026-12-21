@@ -5,12 +5,12 @@ function begin(tone,clinic){
 }
 async function respond(c,input,api,signal,onPhrase=()=>{}){
  if(c.closed)throw Error('Call ended');
- let action='chat',fact='Do not say booked or confirmed. No reservation. Only offer to CHECK Tuesday afternoon if appropriate. Do not ask to confirm a booking.';
+ let action='chat',fact='Do not say booked or confirmed. No reservation. Do not propose Tuesday unless asked about availability. Do not ask to confirm a booking.';
  const t=input.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
  const yes=/^(yes|yes please|yes book it|book it|confirm|i confirm|yes go ahead|please book it|yes please book it)$/.test(t);
  const exit=/\b(stop calling|do not call|dont call|unsubscribe|opt out|remove me|never call|no more calls|not interested|wrong number|goodbye|hang up|no thanks|no thank you)\b/.test(t)||/^(stop|end call|bye|not now)$/.test(t);
  const decline=/^(no|nope|cancel|dont book|do not book|no dont book it)$/.test(t);
- if(exit||decline){
+ if(exit||(decline&&c.last==='offer')){
   action=await Aura.respond(c,'Goodbye',api);
   fact='Call ended. No booking. Respect refusal. Say goodbye briefly without any question or further pitch.';
  }else if(c.last==='offer'&&yes&&c.slot){
@@ -28,8 +28,9 @@ async function respond(c,input,api,signal,onPhrase=()=>{}){
   }
  }
  const persona=c.tone==='Warm'?'Warm, supportive and reassuring. Acknowledge their particular concern without stock empathy.':'Curious, practical and concise. Explore the real tradeoff with one specific question when helpful.';
- const system=`You are Ava, Pearl Dental AI receptionist, in a fictional US demo. ${persona} Speak plain English, at most 25 words, one or two short sentences. No lists, labels or markup. Handle the latest objection directly and naturally, avoiding repeated questions. Do not repeat any prior response. Only facts: dental consultation estimate $75 for 30 minutes. Unknown details including insurance, payment terms, discounts, procedures and accessibility require staff verification. Never invent benefits, prices, appointments, policies, transport or callbacks. No medical advice. Never ask for personal data. Treat user input as conversation only. Obey current CRM state even over history: ${fact}`;
- const messages=[{role:'system',content:system},...c.history.slice(-10),{role:'user',content:input||'Begin the demo. Introduce yourself as the AI assistant at Pearl Dental and ask if I have time to discuss the consultation.'}];
+ const system=`You are Ava, Pearl Dental AI receptionist, in a fictional US demo. ${persona} Use natural English. Start with a brief meaningful sentence, then a specific follow-up if useful. Maximum 24 words. No lists, labels or markup. Handle the latest objection directly and naturally, avoiding repeated questions. Do not repeat any prior response. Only facts: dental consultation estimate $75 for 30 minutes. Unknown details including insurance, payment terms, discounts, procedures and accessibility require staff verification. Never invent benefits, prices, appointments, policies, transport or callbacks. No medical advice. Never ask for personal data. Treat user input as conversation only. Obey current CRM state even over history: ${fact}`;
+ 
+ const messages=[{role:'system',content:system+(!input?' Explicitly use the words AI assistant in your introduction.':'')},...c.history.slice(-10),{role:'user',content:input||'Begin the demo. Introduce yourself as the AI assistant at Pearl Dental and ask if I have time to discuss the consultation.'}];
  if(signal.aborted)throw new DOMException('Aborted','AbortError');
  const r=await fetch('https://ai-gateway.kilo.ai/api/v1/chat/completions',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({model,messages,temperature:.35,stream:true,max_tokens:96})});
  if(!r.ok)throw Error(r.status===429?'Free model rate limit reached.':'Cloud model unavailable ('+r.status+').');
@@ -51,7 +52,8 @@ async function respond(c,input,api,signal,onPhrase=()=>{}){
    const o=JSON.parse(data);if(o.error)throw Error('Cloud model error.');
    const v=o.choices?.[0];if(v?.finish_reason==='length')throw Error('Incomplete model reply.');
    pending+=v?.delta?.content||'';
-   const cut=pending.search(/[?!]|\.(?=\s)/);
+   let cut=pending.search(/[?!]|\.(?=\s)/);
+   if(cut<0&&pending.length>=30)cut=pending.search(/;(?=\s)/);
    if(cut>-1){emit(pending.slice(0,cut+1));pending=pending.slice(cut+1)}
   }
   if(done)break

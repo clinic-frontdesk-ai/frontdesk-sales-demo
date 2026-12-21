@@ -3,7 +3,7 @@ function page(){
  if(state.clinicId!=='pearl-dental')return '';
  queueMicrotask(bind);
  return `<section class="panel aura" id="aura"><div class="a-top"><div><small>SOLAR MINI &nbsp; / &nbsp; FREE CLOUD AI</small><h2>Talk to Ava</h2></div><div id="a-tone"><button aria-pressed="true">Warm</button><button aria-pressed="false">Curious</button></div></div>
- <p>Ask about a $75 consultation at Pearl Dental. Try your own objection, then ask about Tuesday afternoon.</p>
+ <p>Ava is an AI assistant. Ask about a $75 consultation at Pearl Dental. Try your own objection, then ask about Tuesday afternoon.</p>
  <div class="a-controls"><button id="a-start" class="btn lime">Start demo call</button><button id="a-stop" class="btn" hidden>End call</button><span role="status" id="a-status">Ready · English (US)</span></div>
  <div id="a-chat" hidden><div id="a-log" role="log"></div>
  <form id="a-entry"><button type="button" id="a-mic" class="btn">Mic</button><input aria-label="Your reply" placeholder="Speak or type your reply" maxlength="240" required><button class="btn lime">Send</button></form>
@@ -53,7 +53,7 @@ function bind(){
   const c=call;busy=true;halt();const id=epoch;
   if(text){input.value='';add(text,'caller')}
   request=new AbortController();
-  const timer=setTimeout(()=>request?.abort(),18000);
+  const current=request;const timer=setTimeout(()=>current.abort(),18000);
   q('suggest').replaceChildren();input.disabled=true;q('entry').querySelectorAll('button').forEach(b=>b.disabled=true);
   status('Thinking…');
   try{
