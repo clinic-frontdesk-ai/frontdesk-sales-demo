@@ -69,7 +69,7 @@ async function respond(c,input,api){
  if(['bye','no','done','urgent','missing'].includes(key)){
   c.closed=true;
   const status=key==='done'?'Booked':key==='bye'?'Declined':key==='no'?'Not booked':'Ended';
-  await api('/sales-result',{method:'POST',body:JSON.stringify({id:c.id,clinic_id:c.clinic,caller:'Taylor Demo',started_at:c.at,duration_seconds:Math.round((Date.now()-Date.parse(c.at))/1000),status,outcome:['Aura-2',c.tone,...c.tags,c.saved?'Dental consultation · '+c.slot.label:'No booking',c.saved&&c.note?'Call before visit':''].filter(Boolean).join(' · ')})});
+  await api('/sales-result',{method:'POST',body:JSON.stringify({id:c.id,clinic_id:c.clinic,caller:'Taylor Demo',started_at:c.at,duration_seconds:Math.round((Date.now()-Date.parse(c.at))/1000),status,outcome:[c.engine||'Aura-2',c.tone,...c.tags,c.saved?'Dental consultation · '+c.slot.label:'No booking',c.saved&&c.note?'Call before visit':''].filter(Boolean).join(' · ')})});
  }
  return key;
 }
